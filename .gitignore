@@ -14,13 +14,15 @@ build/
 .mypy_cache/
 .ipynb_checkpoints/
 
-# Raw datasets & model checkpoints
+# Raw datasets, generated outputs & model checkpoints
 data/raw/
 data/processed/
+outputs/
 *.pt
 *.pth
 *.h5
 *.npz
+*.xlsx
 
 # Reference slide decks
 *.pptx

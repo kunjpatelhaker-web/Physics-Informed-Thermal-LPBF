@@ -5,7 +5,7 @@
 ![Dataset](https://img.shields.io/badge/Dataset-NIST%20AM--Bench%202018-005EA2)
 ![Domain](https://img.shields.io/badge/Additive%20Manufacturing-LPBF%20%7C%20IN625-2E8B57)
 
-A hybrid **data-driven Artificial Neural Network (ANN)** and **Physics-Informed Neural Network (PINN)** framework for predicting transient surface temperature fields during **Laser Powder Bed Fusion (LPBF)** metal additive manufacturing. Trained and evaluated on high-speed in-situ Short-Wave Infrared (SWIR) thermography from the **NIST AM-Bench 2018 (`AMB2018-02`)** single-track benchmark on Nickel Superalloy 625 (IN625).
+A hybrid **data-driven Artificial Neural Network (ANN)** and **Physics-Informed Neural Network (PINN)** framework for predicting transient surface temperature fields during **Laser Powder Bed Fusion (LPBF)** metal additive manufacturing. Trained and evaluated on **202,748** preprocessed in-situ Short-Wave Infrared (SWIR) thermography measurements across 10 single-track scans from the **NIST AM-Bench 2018 (`AMB2018-02`)** benchmark on Nickel Superalloy 625 (IN625).
 
 <p align="center">
   <img src="assets/surface_thermal_field.png" alt="LPBF Surface Thermal Field — ANN vs PINN" width="100%">
@@ -18,11 +18,12 @@ A hybrid **data-driven Artificial Neural Network (ANN)** and **Physics-Informed 
 - [Overview & Physical Motivation](#overview--physical-motivation)
 - [Problem Formulation](#problem-formulation)
 - [Dataset & Experimental Setup](#dataset--experimental-setup)
-- [6-Stage Data Preprocessing Pipeline](#6-stage-data-preprocessing-pipeline)
+- [6-Stage Data Preprocessing & Frame-Level Split](#6-stage-data-preprocessing--frame-level-split)
 - [Methodology & Model Architecture](#methodology--model-architecture)
-  - [1. Baseline Data-Driven ANN](#1-baseline-data-driven-ann)
+  - [1. Baseline Data-Driven ANN (`LPBFTemperatureANN`)](#1-baseline-data-driven-ann-lpbftemperatureann)
   - [2. Physics-Informed Neural Network (PINN) Fine-Tuning](#2-physics-informed-neural-network-pinn-fine-tuning)
 - [Results & Discussion](#results--discussion)
+- [Getting Started & Usage](#getting-started--usage)
 - [Tools & Tech Stack](#tools--tech-stack)
 - [Challenges, Limitations & Future Scope](#challenges-limitations--future-scope)
 - [Repository Structure](#repository-structure)
@@ -49,18 +50,18 @@ Because the laser acts as a localized, rapidly moving heat source, the resulting
 
 The objective is to learn a continuous surrogate mapping from spatiotemporal coordinates, process settings, and instantaneous heat-source position to surface temperature:
 
-$$T = f(x, y, t, P, v, h_x, h_y)$$
+$$T = f(x, y, t, v, P, h_x, h_y)$$
 
-| Role | Symbol | Feature | Units / Scaling |
-| :--- | :---: | :--- | :--- |
-| **Input** | $x$ | Spatial $X$-coordinate along scan direction | Scaled coordinate (mm → Min-Max) |
-| **Input** | $y$ | Transverse $Y$-coordinate across track | Scaled coordinate (mm → Min-Max) |
-| **Input** | $t$ | Elapsed scan time | ms / scaled time |
-| **Input** | $P$ | Programmed laser power | W (Watts) |
-| **Input** | $v$ | Programmed laser scan speed | mm/s |
-| **Input** | $h_x$ | Detected laser hotspot $X$-centroid | Scaled coordinate |
-| **Input** | $h_y$ | Detected laser hotspot $Y$-centroid | Scaled coordinate |
-| **Output** | $T$ | Surface temperature | °C |
+| Index | Column Name | Symbol | Description | Units / Range |
+| :---: | :--- | :---: | :--- | :--- |
+| `0` | `X_mm` | $x$ | Spatial coordinate along scan track | `0.017` – `12.216 mm` |
+| `1` | `Y_mm` | $y$ | Localized transverse coordinate from track centerline | `-0.750` – `+0.794 mm` |
+| `2` | `Relative_Time` | $t$ | Elapsed scan time | seconds (`s`) |
+| `3` | `Scan_Speed_mm_s` | $v$ | Programmed laser scan speed | `400`, `800`, `1,200 mm/s` |
+| `4` | `Laser_Power_W` | $P$ | Programmed laser power | `150`, `195 W` |
+| `5` | `hotspot_x` | $h_x$ | Detected frame-level laser hotspot $X$-centroid | mm |
+| `6` | `hotspot_y` | $h_y$ | Detected frame-level laser hotspot $Y$-centroid | mm |
+| **Target** | `Temperature` | $T$ | Measured surface temperature | `545.1` – `1,195.3 °C` |
 
 ---
 
@@ -69,14 +70,15 @@ $$T = f(x, y, t, P, v, h_x, h_y)$$
 This study builds on the **NIST Additive Manufacturing Benchmark Test Series (`AMB2018-02`)** dataset (*In Situ Thermography of Single Scan Tracks Performed on Nickel Super Alloy 625*).
 
 - **Substrate:** Bare Nickel-Based Superalloy 625 (IN625) plates, polished with 180-grit paper and bead-blasted with glass and aluminum-oxide media.
-- **Thermal Imaging:** High-speed **Short-Wave Infrared (SWIR)** camera operating at **1,800 frames/s** with a sensor window of **360 × 127 pixels** (pixel size: **34 μm × 49 μm**, oblique viewing angle: **44°**).
-- **Process Matrix:** 10 single-track laser scans spanning three distinct power–velocity regimes:
+- **Thermal Imaging:** High-speed **Short-Wave Infrared (SWIR)** camera operating at **1,800 frames/s** with a sensor window of **360 × 127 pixels** (calibrated pixel resolution: **33.98 μm/px** along $X$, **51.95 μm/px** along $Y$ at a **44°** oblique viewing angle).
+- **Consolidated Dataset:** **202,748** valid temperature observations across **10 single-track experiments (`Line01`–`Line10`)** and **328 thermal frames**:
 
-| Case | Regime ID | Laser Power $P$ (W) | Scan Speed $v$ (mm/s) | Replications |
-| :---: | :--- | :---: | :---: | :---: |
-| **A** | `P150_V400` | 150 | 400 | 3 tracks |
-| **B** | `P195_V800` | 195 | 800 | 3 tracks |
-| **C** | `P195_V1200` | 195 | 1,200 | 4 tracks |
+| Case | Regime ID | Laser Power $P$ | Scan Speed $v$ | Tracks | Frames | Useful Points |
+| :---: | :--- | :---: | :---: | :---: | :---: | :---: |
+| **A** | `P150_V400` | 150 W | 400 mm/s | 3 (`Line03`, `Line06`, `Line09`) | 179 | 107,352 |
+| **B** | `P195_V800` | 195 W | 800 mm/s | 3 (`Line02`, `Line05`, `Line08`) | 72 | 49,922 |
+| **C** | `P195_V1200` | 195 W | 1,200 mm/s | 4 (`Line01`, `Line04`, `Line07`, `Line10`) | 77 | 45,474 |
+| **Total** | **All 3 Regimes** | — | — | **10 tracks** | **328** | **202,748** |
 
 <p align="center">
   <img src="assets/experimental_setup.png" alt="NIST AM-Bench Substrate and Fixture Setup" width="49%">
@@ -85,16 +87,19 @@ This study builds on the **NIST Additive Manufacturing Benchmark Test Series (`A
 
 ---
 
-## 6-Stage Data Preprocessing Pipeline
+## 6-Stage Data Preprocessing & Frame-Level Split
 
-Raw high-speed SWIR thermography contains camera perspective distortion, track-to-track offsets, sensor floor cutoffs, and molten spatter ejecta. A structured six-stage pipeline converts raw image frames into clean, physically aligned training samples:
+Raw high-speed SWIR thermography contains camera perspective distortion, track-to-track offsets, sensor floor cutoffs, and molten spatter ejecta. A structured pipeline prepares physically calibrated data:
 
-1. **Data Consolidation:** Converts raw frame matrices into isolated pixel-level spatiotemporal vectors, strips null/uncalibrated background pixels, and validates physical range bounds.
-2. **Hotspot Feature Extraction:** Locates the centroid $(h_x, h_y)$ of the hottest melt-pool core in every frame and attaches it as a global conditioning feature representing instantaneous laser position.
-3. **Positional & Perspective Correction:** Collapses multi-track $y$-offsets onto a unified local track centerline ($y = 0$), corrects horizontal scan tilt, aligns initial $x$-centroids, and rescales the $y$-axis to compensate for the **44° camera viewing angle**.
-4. **Spatter & Blob Removal:** Filters detached high-temperature spatter streaks and isolated ejecta blobs appearing away from the melt-pool centerline.
-5. **Melt-Pool Symmetry Exploitation:** Exploits transverse thermal symmetry of single-track scans (away from substrate edges) to mirror clean half-profiles across the centerline, restoring complete melt-pool coverage.
-6. **Coordinate Normalization & Partitioning:** Applies **Min-Max scaling** to spatial coordinates so $x$ and $y$ span comparable numerical ranges (improving optimization conditioning), followed by a **70% Train / 15% Validation / 15% Test** split (`random_state = 42`, yielding **34,548** held-out test measurements).
+1. **Data Consolidation:** Converts raw frame matrices into pixel-level spatiotemporal vectors, strips null background readings, and checks range limits.
+2. **Hotspot Feature Extraction:** Identifies the centroid $(h_x, h_y)$ of the hottest melt-pool core ($T \ge 900\text{ }^\circ\text{C}$) in each frame to track instantaneous heat-source position.
+3. **Positional, Calibration & Perspective Correction:** Applies physical pixel-to-mm resolution (`0.03398 mm/px` in $X$), aligns track centerlines ($y = 0$), and compensates for the **44° camera viewing angle**. Linear regression of hot-zone motion confirms a **mean measured-to-nominal scan speed ratio of `0.9990`** across all 10 tracks.
+4. **Spatter & Blob Removal:** Filters detached high-temperature spatter streaks and isolated ejecta blobs above the scan centerline.
+5. **Melt-Pool Symmetry Exploitation:** Mirrors clean half-track thermal profiles across the scan centerline to restore complete symmetric melt-pool coverage.
+6. **Frame-Level Partitioning, Standardization & Regime Balancing:**
+   - **Whole-Frame Split (`70% / 15% / 15%`, `SEED = 42`):** Entire thermal frames (`Frame_Key`) are kept intact within each subset so pixels from the same frame never leak across splits—yielding **228 training frames (`137,670` rows)**, **45 validation frames (`30,530` rows)**, and **55 test frames (`34,548` rows)**.
+   - **Leakage-Free Scaling:** `StandardScaler` is fitted strictly on training inputs (`X_train`) and training temperatures (`y_train`).
+   - **Balanced Mini-Batch Sampling:** An inverse-frequency PyTorch `WeightedRandomSampler` (`batch_size = 512`) equalizes sampling across `P150_V400`, `P195_V800`, and `P195_V1200`.
 
 <p align="center">
   <img src="assets/hotspot_detection.png" alt="Automated Laser Hotspot Centroid Detection" width="49%">
@@ -102,7 +107,8 @@ Raw high-speed SWIR thermography contains camera perspective distortion, track-t
 </p>
 
 <p align="center">
-  <img src="assets/spatter_artifacts.png" alt="Spatter and Detached Blob Artifacts Before Filtering" width="60%">
+  <img src="assets/spatter_artifacts.png" alt="Spatter and Detached Blob Artifacts Before Filtering" width="49%">
+  <img src="assets/hot_zone_velocity_check.png" alt="Hot-Zone Motion Sanity Check Across Line01-Line10" width="49%">
 </p>
 
 <p align="center">
@@ -113,15 +119,13 @@ Raw high-speed SWIR thermography contains camera perspective distortion, track-t
 
 ## Methodology & Model Architecture
 
-### 1. Baseline Data-Driven ANN
+### 1. Baseline Data-Driven ANN (`LPBFTemperatureANN`)
 
-A deep fully connected **Multi-Layer Perceptron (MLP)** serves as the baseline temperature surrogate and provides warm-start initialization weights for physics-informed training:
+A deep fully connected **Multi-Layer Perceptron (MLP)** serves as the supervised temperature surrogate and provides warm-start initialization weights for PINN fine-tuning:
 
-- **Network Topology:** `7 → 128 → 128 → 128 → 64 → 1` (4 hidden layers + linear continuous output).
-- **Activation Function (`Tanh`):**
-  - *Smooth & Infinitely Differentiable ($C^\infty$):* Essential for computing non-zero second-order spatial derivatives ($\partial^2 T / \partial x^2$, $\partial^2 T / \partial y^2$) via automatic differentiation during PINN fine-tuning (unlike `ReLU`, whose second derivative vanishes).
-  - *Zero-Centered & Strong Gradients:* Maps activations to $(-1, 1)$ with steeper gradients than sigmoid, aiding multi-layer convergence.
-- **Optimization:** Trained with the **Adam** optimizer (combining momentum and adaptive per-parameter learning rates) minimizing **Mean Squared Error (MSE)** loss, reaching optimal validation performance at **Epoch 127**.
+- **Network Topology:** `7 → 128 → 128 → 128 → 64 → 1` (**42,369 trainable parameters**).
+- **Activation Function (`Tanh`):** Smooth and infinitely differentiable ($C^\infty$), enabling exact second-order spatial derivatives ($\partial^2 T / \partial x^2$, $\partial^2 T / \partial y^2$) via `torch.autograd` during PINN training while providing zero-centered activations.
+- **Optimization:** Trained with **Adam** (`lr = 1e-3`, `batch_size = 512`) minimizing normalized **MSE**, with early stopping (`patience = 50`), converging at **Epoch 127** (`best_val_loss = 0.04012`).
 
 <p align="center">
   <img src="assets/ann_architecture.png" alt="7-128-128-128-64-1 Deep ANN Architecture" width="75%">
@@ -131,40 +135,48 @@ A deep fully connected **Multi-Layer Perceptron (MLP)** serves as the baseline t
 
 ### 2. Physics-Informed Neural Network (PINN) Fine-Tuning
 
-To enforce physical consistency beyond pure point-wise interpolation, the pre-trained ANN is fine-tuned by embedding a **reduced 2D transient heat-transfer partial differential equation (PDE)** directly into the training objective:
+Starting from the best pre-trained ANN checkpoint, the PINN fine-tunes all network weights (`lr = 2e-4`) by embedding an **effective 2D transient heat-conduction PDE** into the loss function:
 
-$$\mathcal{R}(x, y, t) = \frac{\partial T}{\partial t} - \alpha_{\text{eff}} \left( \frac{\partial^2 T}{\partial x^2} + \frac{\partial^2 T}{\partial y^2} \right) - q(x, y, t) + \beta_{\text{eff}} (T - T_{\text{amb}}) = 0$$
+$$\mathcal{R}(x, y, t) = \frac{dT}{dt} - \alpha_{\text{eff}} \left( \frac{\partial^2 T}{\partial x^2} + \frac{\partial^2 T}{\partial y^2} \right) - q(x, y, t) + \beta_{\text{eff}} (T - T_{\text{amb}}) = 0$$
 
-where:
-- $\dfrac{\partial T}{\partial t}$ is the transient rate of temperature change,
-- $\alpha_{\text{eff}} \left( \dfrac{\partial^2 T}{\partial x^2} + \dfrac{\partial^2 T}{\partial y^2} \right)$ models effective in-plane conductive thermal diffusion,
-- $\beta_{\text{eff}} (T - T_{\text{amb}})$ captures simplified convective/radiative surface cooling and out-of-plane heat dissipation toward ambient temperature $T_{\text{amb}}$,
-- $q(x, y, t)$ is an **effective moving Gaussian laser heat source** centered at the tracked hotspot $(h_x, h_y)$ with laser power scaling $P / P_{\text{ref}}$ and characteristic beam radius $r_0$:
+- **Total Time Derivative Along Moving Hotspot Trajectory:** Because the network is conditioned on time-varying hotspot coordinates $(h_x(t), h_y(t))$, the physical temporal derivative accounts for hotspot motion via the chain rule (with $\dot{h}_x, \dot{h}_y$ computed from training-frame finite differences):
+
+$$\frac{dT}{dt} = \frac{\partial T}{\partial t} + \dot{h}_x \frac{\partial T}{\partial h_x} + \dot{h}_y \frac{\partial T}{\partial h_y}$$
+
+- **Moving Gaussian Laser Source:**
 
 $$q(x, y, t) = A \left( \frac{P}{P_{\text{ref}}} \right) \exp\left( -2 \frac{(x - h_x)^2 + (y - h_y)^2}{r_0^2} \right)$$
 
-#### Composite Loss Function
+- **Composite Physics-Informed Objective:** All physical derivatives are mapped from standardized network coordinates back to physical units (`mm`, `s`, `°C`) using exact `StandardScaler` chain-rule factors and normalized by `RESIDUAL_SCALE_K_S`:
 
-First- and second-order spatiotemporal derivatives ($\partial T / \partial t$, $\partial^2 T / \partial x^2$, $\partial^2 T / \partial y^2$) are evaluated exactly at collocation points via **PyTorch automatic differentiation (`torch.autograd`)**. Training minimizes a weighted sum of supervised data loss and squared PDE residual loss:
+$$\mathcal{L}_{\text{total}} = \mathcal{L}_{\text{data}} + \lambda_{\text{physics}} \mathcal{L}_{\text{physics}}, \qquad \mathcal{L}_{\text{physics}} = \frac{1}{M} \sum_{j=1}^{M} \left( \frac{\mathcal{R}_j}{R_{\text{scale}}} \right)^2$$
 
-$$\mathcal{L}_{\text{total}} = \mathcal{L}_{\text{data}} + \lambda_{\text{physics}} \mathcal{L}_{\text{physics}}$$
-
-$$\mathcal{L}_{\text{data}} = \frac{1}{N} \sum_{i=1}^{N} \left( \hat{T}_i - T_i \right)^2, \qquad \mathcal{L}_{\text{physics}} = \frac{1}{M} \sum_{j=1}^{M} \mathcal{R}(x_j, y_j, t_j)^2$$
-
-where $\lambda_{\text{physics}}$ (`0.001`–`0.01`) balances empirical data fidelity against physical heat-dissipation constraints, allowing physics penalties even in regions where ground-truth thermography is sparse or unavailable.
+| PINN Parameter | Symbol | Value | Units |
+| :--- | :---: | :---: | :--- |
+| Effective thermal diffusivity | $\alpha_{\text{eff}}$ | `4.0` | $\text{mm}^2/\text{s}$ |
+| Effective substrate cooling coefficient | $\beta_{\text{eff}}$ | `250.0` | $\text{s}^{-1}$ |
+| Ambient temperature | $T_{\text{amb}}$ | `25.0` | $^\circ\text{C}$ |
+| Effective Gaussian source radius | $r_0$ | `0.30` | $\text{mm}$ |
+| Source amplitude | $A$ | `2.0 × 10⁶` | $\text{K/s}$ |
+| Reference laser power | $P_{\text{ref}}$ | `195.0` | $\text{W}$ |
+| Residual normalization scale | $R_{\text{scale}}$ | `1.0 × 10⁵` | $\text{K/s}$ |
+| Physics penalty weight | $\lambda_{\text{physics}}$ | `0.01` | dimensionless |
+| Fine-tuning batch sizes (Data / Physics) | — | `512` / `128` | points / step |
 
 ---
 
 ## Results & Discussion
 
-### Baseline ANN Accuracy Across Process Regimes
+### Baseline ANN Accuracy Across Process Regimes (55 Unseen Test Frames)
 
-| Process Condition | Power / Speed | Test Points | MAE (°C) | RMSE (°C) | $R^2$ Score | Within ±20 °C |
-| :--- | :---: | :---: | :---: | :---: | :---: | :---: |
-| **`P150_V400`** (Case A) | 150 W / 400 mm/s | 15,538 | 16.92 | 34.54 | 0.9548 | 78.51% |
-| **`P195_V800`** (Case B — Best) | 195 W / 800 mm/s | 10,122 | **13.03** | **21.08** | **0.9813** | **82.84%** |
-| **`P195_V1200`** (Case C) | 195 W / 1,200 mm/s | 8,888 | 17.51 | 27.16 | 0.9671 | 72.12% |
-| **Overall Test Set** | **All 3 Regimes** | **34,548** | **15.93** | **29.27** | **0.9653** | **78.13%** |
+| Process Condition | Power / Speed | Test Points | MAE (°C) | RMSE (°C) | $R^2$ Score | Within ±10 °C | Within ±20 °C |
+| :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
+| **`P150_V400`** (Case A) | 150 W / 400 mm/s | 15,538 | 16.92 | 34.54 | 0.9548 | 51.05% | 78.51% |
+| **`P195_V800`** (Case B — Best) | 195 W / 800 mm/s | 10,122 | **13.03** | **21.08** | **0.9813** | **56.21%** | **82.84%** |
+| **`P195_V1200`** (Case C) | 195 W / 1,200 mm/s | 8,888 | 17.51 | 27.16 | 0.9671 | 47.38% | 72.12% |
+| **Overall Test Set** | **All 3 Regimes** | **34,548** | **15.93** | **29.27** | **0.9653** | **51.62%** | **78.13%** |
+
+> **Overall ANN Tolerance Breakdown:** `28.22%` within **±5 °C** · `51.62%` within **±10 °C** · `78.13%` within **±20 °C** · `87.95%` within **±30 °C**.
 
 <p align="center">
   <img src="assets/ann_training_curve.png" alt="ANN Training and Validation Convergence" width="49%">
@@ -194,7 +206,7 @@ where $\lambda_{\text{physics}}$ (`0.001`–`0.01`) balances empirical data fide
 
 ---
 
-### Spatial Thermal-Field & Profile Comparison
+### Spatial Thermal-Field & Profile Comparison (`Line05`, `P = 195 W`, `v = 800 mm/s`, `t = 5.0 ms`)
 
 <p align="center">
   <img src="assets/measured_vs_predicted_maps.png" alt="NIST Measured vs ANN vs PINN Thermal Maps" width="100%">
@@ -206,9 +218,33 @@ where $\lambda_{\text{physics}}$ (`0.001`–`0.01`) balances empirical data fide
 
 #### Key Findings
 
-- **Spatial Continuity & Melt-Pool Reconstruction:** Both the ANN and PINN accurately capture the moving laser hotspot, steep leading-edge heating, and elongated trailing cooling wake observed in NIST thermography.
-- **Physical Regularization vs. Point-Wise Error:** Enforcing the 2D heat equation substantially decreases PDE residual violations and yields smoother, physically consistent temperature fields and spatial gradients—useful when extrapolating beyond sensor coverage.
-- **Why Simplified Physics Introduces a Point-Wise Trade-Off:** The reduced 2D constant-property PDE omits latent heat of melting/vaporization, Marangoni thermocapillary convection inside the molten pool, strongly non-linear temperature-dependent properties of IN625 at high temperatures, and slight offsets between local frame coordinates and true laser beam incidence.
+- **Spatial Continuity & Melt-Pool Reconstruction:** Both the ANN (`MAE = 8.01 °C` on `Line05` at `5.0 ms`) and PINN reproduce the moving laser hotspot, steep leading-edge heating, and elongated trailing cooling wake observed in NIST thermography.
+- **Physical Regularization vs. Point-Wise Error:** Enforcing the 2D heat equation lowers PDE residual error (`52.56 → 10.74`) and produces smoother spatial temperature fields and gradients.
+- **Why Simplified Physics Introduces a Point-Wise Trade-Off:**
+  1. The reduced 2D constant-property PDE omits latent heat of fusion/vaporization, Marangoni melt-pool convection, and temperature-dependent IN625 properties at high temperatures.
+  2. In the raw preprocessed workbook, `Y_mm` is expressed in localized track coordinates (`±0.75 mm`) while `hotspot_y` retains global camera coordinates (`1.16–7.89 mm`), misaligning the analytical Gaussian heat source relative to the local $y = 0$ centerline—explicitly flagged by diagnostic checks in the code.
+
+---
+
+## Getting Started & Usage
+
+### 1. Install Dependencies
+
+```bash
+pip install -r requirements.txt
+```
+
+### 2. Interactive Notebook (Google Colab / Jupyter)
+
+Open [`notebooks/LPBF_ANN_PINN_7Input_Hotspots.ipynb`](notebooks/LPBF_ANN_PINN_7Input_Hotspots.ipynb) in Jupyter or Google Colab (GPU runtime recommended). All 35 cells—including dataset verification, hot-zone velocity checks, ANN training, PINN `autograd` fine-tuning, and full 2D field visualization—include preserved execution outputs for inspection.
+
+### 3. Modular CLI Training Script
+
+Place `LPBF_MASTER_MODEL_DATA_MIRRORED_WITH_HOTSPOTS.xlsx` in `data/raw/` and run:
+
+```bash
+python -m src.train_eval --workbook data/raw/LPBF_MASTER_MODEL_DATA_MIRRORED_WITH_HOTSPOTS.xlsx --output-dir outputs
+```
 
 ---
 
@@ -216,20 +252,20 @@ where $\lambda_{\text{physics}}$ (`0.001`–`0.01`) balances empirical data fide
 
 | Category | Tools & Libraries | Purpose |
 | :--- | :--- | :--- |
-| **Language** | `Python 3` | End-to-end preprocessing, modeling, and visualization |
-| **Deep Learning & Autograd** | `PyTorch` (`torch.nn`, `torch.autograd`, `torch.optim`) | MLP architecture, Adam optimization, higher-order spatiotemporal PDE derivatives |
-| **Data Processing** | `NumPy`, `Pandas`, `SciPy` | Frame consolidation, hotspot centroid detection, geometric tilt/angle correction, spatter filtering |
-| **Scaling & Evaluation** | `Scikit-Learn` | Min-Max coordinate normalization, train/val/test splitting, MAE / RMSE / $R^2$ metrics |
-| **Visualization** | `Matplotlib` | Parity plots, loss histories, error histograms, 2D thermal fields, and scan animations |
-| **Interactive Environment** | `Jupyter Notebook` / `Google Colab` | Iterative experimentation and GPU-accelerated training |
+| **Language** | `Python 3` | End-to-end preprocessing, modeling, evaluation, and visualization |
+| **Deep Learning & Autograd** | `PyTorch` (`torch.nn`, `torch.autograd`, `WeightedRandomSampler`) | 42,369-parameter MLP, balanced regime sampling, higher-order PDE derivatives |
+| **Data Processing** | `NumPy`, `Pandas`, `OpenPyXL`, `SciPy` | Multi-sheet workbook ingestion, hotspot velocity gradients, coordinate checks |
+| **Scaling & Evaluation** | `Scikit-Learn` (`StandardScaler`, `metrics`) | Leakage-free feature/target standardization, MAE / RMSE / $R^2$ evaluation |
+| **Visualization** | `Matplotlib` | Parity plots, log-loss histories, error histograms, and 2D surface thermal maps |
+| **Execution Environment** | `Google Colab (Tesla T4 GPU)` / `Jupyter` | GPU-accelerated training and interactive diagnostics |
 
 ---
 
 ## Challenges, Limitations & Future Scope
 
-- **Track-Wise Generalization:** Random row-level splitting (`70 / 15 / 15`) can place temporally adjacent frames from the same scan track across train and test subsets; evaluating full **track-wise or regime-wise holdouts** provides a stricter test of out-of-distribution generalization.
-- **High-Temperature Sensor Saturation & Spatter:** SWIR camera saturation near peak melt-pool temperatures and stochastic spatter emission introduce irreducible measurement noise near the hotspot core.
-- **Richer Melt-Pool Physics:** Extending the PDE residual to 3D conduction with temperature-dependent thermal conductivity $k(T)$, specific heat $c_p(T)$, latent heat of fusion, and explicit radiative/convective boundary conditions will narrow the gap between PDE satisfaction and point-wise accuracy.
+- **Hotspot-Y Coordinate Registration:** Registering `hotspot_y` into the same local track coordinate frame (`y ≈ 0 mm`) as `Y_mm` will directly align the analytical Gaussian laser heat source with the melt-pool centerline during PINN residual evaluation.
+- **Track-Wise Holdouts:** Extending from whole-frame holdouts (`55` unseen frames) to full **track-wise holdouts** will benchmark cross-track generalization more strictly.
+- **Richer Melt-Pool Physics:** Incorporating 3D conduction, temperature-dependent thermophysical properties $k(T), c_p(T)$, latent heat of phase change, and camera saturation handling near peak temperatures.
 
 ---
 
@@ -237,26 +273,34 @@ where $\lambda_{\text{physics}}$ (`0.001`–`0.01`) balances empirical data fide
 
 ```text
 Physics-Informed-Thermal-LPBF/
-├── assets/                          # Figures, architecture diagrams, thermal maps, and animations
-│   ├── experimental_setup.png
-│   ├── scan_tracks_fov.png
-│   ├── hotspot_detection.png
-│   ├── spatter_artifacts.png
-│   ├── symmetry_profile.png
-│   ├── melt_pool_animation.gif
+├── assets/                                            # Plots, architecture diagrams, thermal maps & GIF
 │   ├── ann_architecture.png
 │   ├── ann_training_curve.png
-│   ├── pinn_training_history.png
 │   ├── ann_vs_pinn_parity.png
 │   ├── error_distribution.png
-│   ├── surface_thermal_field.png
+│   ├── experimental_setup.png
+│   ├── hot_zone_velocity_check.png
+│   ├── hotspot_detection.png
 │   ├── measured_vs_predicted_maps.png
+│   ├── melt_pool_animation.gif
+│   ├── pinn_training_history.png
+│   ├── scan_tracks_fov.png
+│   ├── spatter_artifacts.png
+│   ├── surface_thermal_field.png
+│   ├── symmetry_profile.png
 │   └── temperature_profile_x.png
 ├── data/
-│   └── README.md                    # NIST AM-Bench AMB2018-02 benchmark overview & setup notes
-├── .gitignore                       # Excludes virtualenvs, raw datasets, checkpoints, and slide decks
-├── requirements.txt                 # Core Python scientific & PyTorch dependencies
-└── README.md                        # Project documentation, theory, methodology, and results
+│   └── README.md                                      # NIST AM-Bench AMB2018-02 schema & setup notes
+├── notebooks/
+│   └── LPBF_ANN_PINN_7Input_Hotspots.ipynb            # Full Colab notebook with executed outputs & plots
+├── src/
+│   ├── __init__.py
+│   ├── model.py                                       # LPBFTemperatureANN (7->128->128->128->64->1)
+│   ├── physics.py                                     # 2D PDE residual, Gaussian source & autograd logic
+│   └── train_eval.py                                  # Standalone CLI training & evaluation pipeline
+├── .gitignore                                         # Excludes virtualenvs, raw workbooks, checkpoints, PPTX
+├── requirements.txt                                   # Python scientific, Excel & PyTorch dependencies
+└── README.md                                          # Project documentation, theory, code guide & results
 ```
 
 ---
