@@ -236,7 +236,7 @@ where $\lambda_{\text{physics}}$ (`0.001`–`0.01`) balances empirical data fide
 ## Repository Structure
 
 ```text
-LPBF_PINNS/
+Physics-Informed-Thermal-LPBF/
 ├── assets/                          # Figures, architecture diagrams, thermal maps, and animations
 │   ├── experimental_setup.png
 │   ├── scan_tracks_fov.png
