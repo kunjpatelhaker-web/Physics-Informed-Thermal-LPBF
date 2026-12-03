@@ -233,11 +233,7 @@ $$\mathcal{L}_{\text{total}} = \mathcal{L}_{\text{data}} + \lambda_{\text{physic
 To explore predictions interactively without re-running training, the project includes a standalone **PySide6 + PyQtGraph** desktop application ([`gui/LPBF_EPIC_GUI.py`](gui/LPBF_EPIC_GUI.py)) backed by a portable exported inference bundle ([`gui/gui_bundle/`](gui/gui_bundle/)).
 
 <p align="center">
-  <img src="assets/gui_dashboard_main.png" alt="LPBF Desktop GUI — Side-by-Side Thermal Field Viewer" width="100%">
-</p>
-
-<p align="center">
-  <img src="assets/gui_dashboard_profiles.png" alt="LPBF Desktop GUI — Interactive Spatial Probe and X/Y/Time Profiles" width="100%">
+  <img src="assets/gui_dashboard_profiles.png" alt="LPBF Desktop GUI — Thermal Field Viewer and Interactive Profiles" width="100%">
 </p>
 
 ### Key Capabilities
@@ -311,7 +307,6 @@ Physics-Informed-Thermal-LPBF/
 │   ├── ann_vs_pinn_parity.png
 │   ├── error_distribution.png
 │   ├── experimental_setup.png
-│   ├── gui_dashboard_main.png
 │   ├── gui_dashboard_profiles.png
 │   ├── hot_zone_velocity_check.png
 │   ├── hotspot_detection.png
