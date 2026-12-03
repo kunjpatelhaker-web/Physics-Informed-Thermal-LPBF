@@ -35,11 +35,18 @@ A hybrid **data-driven Artificial Neural Network (ANN)** and **Physics-Informed 
 
 ## Overview & Physical Motivation
 
-In **Laser Powder Bed Fusion (LPBF)**, a high-energy laser beam selectively scans and melts thin layers of metal powder along programmed toolpaths:
+In **Laser Powder Bed Fusion (LPBF)**, a high-energy laser beam selectively scans and melts thin layers of metal powder along programmed toolpaths—progressing from powder spreading to localized laser heating, moving melt-pool formation, and rapid solidification. Because the laser acts as a localized, rapidly moving heat source, the resulting surface temperature field is strongly transient and spatially non-uniform.
 
-$$\text{Powder Layer} \longrightarrow \text{Localized Laser Heating} \longrightarrow \text{Moving Melt Pool} \longrightarrow \text{Rapid Cooling \& Solidification}$$
+```mermaid
+flowchart LR
+    A["NIST AM-Bench SWIR Data"] --> B["6-Stage Preprocessing"]
+    B --> C["Baseline 7-Input ANN"]
+    C --> D["Autograd PINN Fine-Tuning"]
+    C --> E["PySide6 Desktop GUI"]
+    D --> E
+```
 
-Because the laser acts as a localized, rapidly moving heat source, the resulting surface temperature field is strongly transient and spatially non-uniform. Accurately predicting this thermal history is critical for process control and part qualification:
+Accurately predicting this thermal history is critical for process control and part qualification:
 
 - **Melt-Pool Dynamics:** Peak temperatures and local spatial gradients govern melt-pool dimensions, wetting behavior, and keyhole or lack-of-fusion regimes.
 - **Cooling & Solidification:** Local cooling rates directly control solidification microstructure, dendritic spacing, and phase evolution.
@@ -94,7 +101,7 @@ This study builds on the **NIST Additive Manufacturing Benchmark Test Series (`A
 Raw high-speed SWIR thermography contains camera perspective distortion, track-to-track offsets, sensor floor cutoffs, and molten spatter ejecta. A structured pipeline prepares physically calibrated data:
 
 1. **Data Consolidation:** Converts raw frame matrices into pixel-level spatiotemporal vectors, strips null background readings, and checks range limits.
-2. **Hotspot Feature Extraction:** Identifies the centroid $(h_x, h_y)$ of the hottest melt-pool core ($T \ge 900\text{ }^\circ\text{C}$) in each frame to track instantaneous heat-source position.
+2. **Hotspot Feature Extraction:** Identifies the centroid $(h_x, h_y)$ of the hottest melt-pool core ($\ge 900\text{ }^\circ\text{C}$) in each frame to track instantaneous heat-source position.
 3. **Positional, Calibration & Perspective Correction:** Applies physical pixel-to-mm resolution (`0.03398 mm/px` in $X$), aligns track centerlines ($y = 0$), and compensates for the **44° camera viewing angle**. Linear regression of hot-zone motion confirms a **mean measured-to-nominal scan speed ratio of `0.9990`** across all 10 tracks.
 4. **Spatter & Blob Removal:** Filters detached high-temperature spatter streaks and isolated ejecta blobs above the scan centerline.
 5. **Melt-Pool Symmetry Exploitation:** Mirrors clean half-track thermal profiles across the scan centerline to restore complete symmetric melt-pool coverage.
@@ -155,13 +162,13 @@ $$\mathcal{L}_{\text{total}} = \mathcal{L}_{\text{data}} + \lambda_{\text{physic
 
 | PINN Parameter | Symbol | Value | Units |
 | :--- | :---: | :---: | :--- |
-| Effective thermal diffusivity | $\alpha_{\text{eff}}$ | `4.0` | $\text{mm}^2/\text{s}$ |
-| Effective substrate cooling coefficient | $\beta_{\text{eff}}$ | `250.0` | $\text{s}^{-1}$ |
-| Ambient temperature | $T_{\text{amb}}$ | `25.0` | $^\circ\text{C}$ |
-| Effective Gaussian source radius | $r_0$ | `0.30` | $\text{mm}$ |
-| Source amplitude | $A$ | `2.0 × 10⁶` | $\text{K/s}$ |
-| Reference laser power | $P_{\text{ref}}$ | `195.0` | $\text{W}$ |
-| Residual normalization scale | $R_{\text{scale}}$ | `1.0 × 10⁵` | $\text{K/s}$ |
+| Effective thermal diffusivity | $\alpha_{\text{eff}}$ | `4.0` | mm²/s |
+| Effective substrate cooling coefficient | $\beta_{\text{eff}}$ | `250.0` | s⁻¹ |
+| Ambient temperature | $T_{\text{amb}}$ | `25.0` | °C |
+| Effective Gaussian source radius | $r_0$ | `0.30` | mm |
+| Source amplitude | $A$ | `2.0 × 10⁶` | K/s |
+| Reference laser power | $P_{\text{ref}}$ | `195.0` | W |
+| Residual normalization scale | $R_{\text{scale}}$ | `1.0 × 10⁵` | K/s |
 | Physics penalty weight | $\lambda_{\text{physics}}$ | `0.01` | dimensionless |
 | Fine-tuning batch sizes (Data / Physics) | — | `512` / `128` | points / step |
 
@@ -171,7 +178,7 @@ $$\mathcal{L}_{\text{total}} = \mathcal{L}_{\text{data}} + \lambda_{\text{physic
 
 ### Baseline ANN Accuracy Across Process Regimes (55 Unseen Test Frames)
 
-| Process Condition | Power / Speed | Test Points | MAE (°C) | RMSE (°C) | $R^2$ Score | Within ±10 °C | Within ±20 °C |
+| Process Condition | Power / Speed | Test Points | MAE (°C) | RMSE (°C) | R² Score | Within ±10 °C | Within ±20 °C |
 | :--- | :---: | :---: | :---: | :---: | :---: | :---: | :---: |
 | **`P150_V400`** (Case A) | 150 W / 400 mm/s | 15,538 | 16.92 | 34.54 | 0.9548 | 51.05% | 78.51% |
 | **`P195_V800`** (Case B — Best) | 195 W / 800 mm/s | 10,122 | **13.03** | **21.08** | **0.9813** | **56.21%** | **82.84%** |
@@ -187,16 +194,16 @@ $$\mathcal{L}_{\text{total}} = \mathcal{L}_{\text{data}} + \lambda_{\text{physic
 
 ---
 
-### Baseline ANN vs. Physics-Informed Fine-Tuning (PINN, $\lambda = 0.01$)
+### Baseline ANN vs. Physics-Informed Fine-Tuning (PINN, λ = 0.01)
 
-| Metric / Regime | Data-Driven ANN | PINN (2D Effective PDE, $\lambda = 0.01$) | Observation |
+| Metric / Regime | Data-Driven ANN | PINN (2D Effective PDE, λ = 0.01) | Observation |
 | :--- | :---: | :---: | :--- |
 | **Overall MAE** | **15.93 °C** | 27.23 °C | +11.30 °C accuracy–physics trade-off |
 | **Overall RMSE** | **29.27 °C** | 44.11 °C | Higher variance near steep hotspot peak |
-| **Overall $R^2$** | **0.9653** | 0.9212 | Strong global variance capture in both models |
-| **`P150_V400` MAE / $R^2$** | 16.92 °C / 0.9548 | 28.44 °C / 0.9184 | Low-power regime |
-| **`P195_V800` MAE / $R^2$** | 13.03 °C / 0.9813 | 24.84 °C / 0.9365 | Best-performing regime for both models |
-| **`P195_V1200` MAE / $R^2$** | 17.51 °C / 0.9671 | 27.83 °C / 0.9074 | High-speed scan regime |
+| **Overall R²** | **0.9653** | 0.9212 | Strong global variance capture in both models |
+| **`P150_V400` MAE / R²** | 16.92 °C / 0.9548 | 28.44 °C / 0.9184 | Low-power regime |
+| **`P195_V800` MAE / R²** | 13.03 °C / 0.9813 | 24.84 °C / 0.9365 | Best-performing regime for both models |
+| **`P195_V1200` MAE / R²** | 17.51 °C / 0.9671 | 27.83 °C / 0.9074 | High-speed scan regime |
 
 <p align="center">
   <img src="assets/ann_vs_pinn_parity.png" alt="Predicted vs Experimental Temperature — ANN vs PINN" width="100%">
@@ -238,7 +245,7 @@ To explore predictions interactively without re-running training, the project in
 
 ### Key Capabilities
 
-- **Self-Contained Inference Bundle:** Loads pre-trained `ANN` and `PINN` weights, exact `StandardScaler` parameters (`models.pt`), frame hotspot histories (`frames.csv`), and compressed experimental frames (`observations.csv.gz`) directly on CPU or GPU.
+- **Self-Contained Inference Bundle:** Loads pre-trained `ANN` and `PINN` validation-selected checkpoints, exact `StandardScaler` parameters (`models.pt`), frame hotspot histories (`frames.csv`), and compressed experimental frames (`observations.csv.gz`) directly on CPU or GPU.
 - **Process & Frame Playback Controls:** Snap between the three experimental power–velocity regimes (`150 W / 400 mm/s`, `195 W / 800 mm/s`, `195 W / 1,200 mm/s`), switch across tracks (`Line01`–`Line10`), scrub millisecond timestamps, or animate melt-pool motion (`Play / Pause`, step forward/backward).
 - **Live Pixel-Exact Comparison:** Evaluates both neural models at the exact observed SWIR camera pixel lattice, displaying real-time frame KPIs (**Measured peak**, **ANN RMSE**, **PINN RMSE**) alongside synchronized `Measured`, `ANN`, and `PINN` thermal maps.
 - **Interactive Spatial Probe & Export:** Left-clicking any point on the thermal map places a synchronized `+` probe and plots live **X profile**, **Y profile**, and **Temperature history** curves, with one-click CSV data export and high-resolution (2400 px) PNG figure export.
@@ -282,7 +289,7 @@ python -m src.train_eval --workbook data/raw/LPBF_MASTER_MODEL_DATA_MIRRORED_WIT
 | **Language** | `Python 3` | End-to-end preprocessing, modeling, evaluation, and visualization |
 | **Deep Learning & Autograd** | `PyTorch` (`torch.nn`, `torch.autograd`, `WeightedRandomSampler`) | 42,369-parameter MLP, balanced regime sampling, higher-order PDE derivatives |
 | **Data Processing** | `NumPy`, `Pandas`, `OpenPyXL`, `SciPy` | Multi-sheet workbook ingestion, hotspot velocity gradients, coordinate checks |
-| **Scaling & Evaluation** | `Scikit-Learn` (`StandardScaler`, `metrics`) | Leakage-free feature/target standardization, MAE / RMSE / $R^2$ evaluation |
+| **Scaling & Evaluation** | `Scikit-Learn` (`StandardScaler`, `metrics`) | Leakage-free feature/target standardization, MAE / RMSE / R² evaluation |
 | **Visualization** | `Matplotlib`, `PyQtGraph` | Parity plots, log-loss histories, error histograms, and real-time 2D thermal maps |
 | **Desktop Interface** | `PySide6` (`Qt for Python`) | Interactive desktop viewer for frame playback, spatial probing, and CSV/PNG export |
 | **Execution Environment** | `Google Colab (Tesla T4 GPU)` / `VS Code` | GPU-accelerated training and local desktop inference |
