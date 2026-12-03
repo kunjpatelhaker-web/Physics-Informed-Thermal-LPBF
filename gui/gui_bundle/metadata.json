@@ -1,0 +1,175 @@
+{
+  "format": "lpbf_epic_7input_v1",
+  "features": [
+    "X_mm",
+    "Y_mm",
+    "Relative_Time",
+    "Scan_Speed_mm_s",
+    "Laser_Power_W",
+    "hotspot_x",
+    "hotspot_y"
+  ],
+  "target": "Temperature",
+  "target_unit": "degC",
+  "input_units": [
+    "mm",
+    "mm (supplied local Y)",
+    "s",
+    "mm/s",
+    "W",
+    "mm",
+    "mm"
+  ],
+  "architecture": [
+    7,
+    128,
+    128,
+    128,
+    64,
+    1
+  ],
+  "activation": "Tanh",
+  "conditions": [
+    {
+      "name": "P150_V400",
+      "power_W": 150.0,
+      "speed_mm_s": 400.0
+    },
+    {
+      "name": "P195_V800",
+      "power_W": 195.0,
+      "speed_mm_s": 800.0
+    },
+    {
+      "name": "P195_V1200",
+      "power_W": 195.0,
+      "speed_mm_s": 1200.0
+    }
+  ],
+  "feature_ranges": {
+    "X_mm": [
+      0.0169899999999999,
+      12.21581
+    ],
+    "Y_mm": [
+      -0.7497949658630745,
+      0.7941008081939307
+    ],
+    "Relative_Time": [
+      0.0016660000000001,
+      0.0372219999999963
+    ],
+    "Scan_Speed_mm_s": [
+      400.0,
+      1200.0
+    ],
+    "Laser_Power_W": [
+      150.0,
+      195.0
+    ],
+    "hotspot_x": [
+      0.0169899999999999,
+      12.12465821391349
+    ],
+    "hotspot_y": [
+      1.156347641157731,
+      7.885883399534621
+    ]
+  },
+  "temperature_range_C": [
+    545.0855112905035,
+    1195.267302529451
+  ],
+  "hotspots": "Recorded frame hot-zone proxies. Interpolated within ONE track only; no extrapolation.",
+  "limitations": [
+    "Hotspots derived from thermal observations are required inference inputs; this is a hotspot-conditioned model.",
+    "Random frame holdout within known tracks does not demonstrate unseen-track or unseen-condition generalization.",
+    "Effective 2D PDE constants are provisional. Brightness temperature is not established as true material temperature.",
+    "Spatial masks show pixel proximity, not validated prediction accuracy.",
+    "X/hotspot_x and local Y/hotspot_y must share coordinates. No hotspot coordinate conversion is guessed."
+  ],
+  "training": {
+    "config": {
+      "data": ".\\LPBF_MASTER_MODEL_DATA_MIRRORED_WITH_HOTSPOTS.xlsx",
+      "out": "outputs_epic",
+      "device": "auto",
+      "seed": 42,
+      "ann_epochs": 1500,
+      "ann_patience": 50,
+      "ann_lr": 0.001,
+      "batch_size": 512,
+      "pinn_epochs": 120,
+      "pinn_patience": 30,
+      "steps_per_epoch": 35,
+      "physics_batch": 128,
+      "pinn_lr": 0.0002,
+      "lambda_physics": 0.01,
+      "alpha_mm2_s": 4.0,
+      "beta_s": 250.0,
+      "ambient_C": 25.0,
+      "source_radius_mm": 0.3,
+      "source_amplitude_K_s": 2000000.0,
+      "reference_power_W": 195.0,
+      "residual_scale_K_s": 100000.0,
+      "temperature_max": null,
+      "x_mode": "notebook",
+      "no_plots": false,
+      "threads": 4
+    },
+    "ANN": {
+      "best_epoch": 127,
+      "validation_mse": 0.04010561441071026
+    },
+    "PINN": {
+      "best_epoch": 0,
+      "validation_mse": 0.04010561441071026,
+      "initial_ann_selected": true
+    },
+    "held_out_metrics": [
+      {
+        "Split": "validation",
+        "Model": "ANN",
+        "N": 30530,
+        "MAE_C": 17.230072452933193,
+        "RMSE_C": 31.601219908092997,
+        "R2": 0.9603527104611986
+      },
+      {
+        "Split": "validation",
+        "Model": "PINN",
+        "N": 30530,
+        "MAE_C": 17.230072452933193,
+        "RMSE_C": 31.601219908092997,
+        "R2": 0.9603527104611986
+      },
+      {
+        "Split": "test",
+        "Model": "ANN",
+        "N": 34548,
+        "MAE_C": 15.93039549423001,
+        "RMSE_C": 29.257091674841792,
+        "R2": 0.9653279285604986
+      },
+      {
+        "Split": "test",
+        "Model": "PINN",
+        "N": 34548,
+        "MAE_C": 15.93039549423001,
+        "RMSE_C": 29.257091674841792,
+        "R2": 0.9653279285604986
+      }
+    ],
+    "coordinate_warnings": [
+      "Line01: hotspot_y range does not overlap Y_mm; verify common coordinates.",
+      "Line02: hotspot_y range does not overlap Y_mm; verify common coordinates.",
+      "Line03: hotspot_y range does not overlap Y_mm; verify common coordinates.",
+      "Line04: hotspot_y range does not overlap Y_mm; verify common coordinates.",
+      "Line05: hotspot_y range does not overlap Y_mm; verify common coordinates.",
+      "Line06: hotspot_y range does not overlap Y_mm; verify common coordinates.",
+      "Line07: hotspot_y range does not overlap Y_mm; verify common coordinates.",
+      "Line08: hotspot_y range does not overlap Y_mm; verify common coordinates.",
+      "Line09: hotspot_y range does not overlap Y_mm; verify common coordinates.",
+      "Line10: hotspot_y range does not overlap Y_mm; verify common coordinates."
+    ]
+  }
+}

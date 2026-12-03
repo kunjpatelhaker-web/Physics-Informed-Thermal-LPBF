@@ -14,18 +14,21 @@ build/
 .mypy_cache/
 .ipynb_checkpoints/
 
-# Raw datasets, generated outputs & model checkpoints
+# Raw datasets, generated outputs & intermediate checkpoints
 data/raw/
 data/processed/
 outputs/
+outputs_epic/
 *.pt
+!gui/gui_bundle/models.pt
 *.pth
 *.h5
 *.npz
 *.xlsx
 
-# Reference slide decks
+# Reference slide decks & local archives
 *.pptx
+*.zip
 
 # Environment & secrets
 .env

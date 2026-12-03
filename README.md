@@ -2,6 +2,7 @@
 
 ![Python](https://img.shields.io/badge/Python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![PyTorch](https://img.shields.io/badge/PyTorch-Autograd%20%26%20PINNs-EE4C2C?logo=pytorch&logoColor=white)
+![GUI](https://img.shields.io/badge/Desktop%20GUI-PySide6%20%2B%20PyQtGraph-41CD52?logo=qt&logoColor=white)
 ![Dataset](https://img.shields.io/badge/Dataset-NIST%20AM--Bench%202018-005EA2)
 ![Domain](https://img.shields.io/badge/Additive%20Manufacturing-LPBF%20%7C%20IN625-2E8B57)
 
@@ -23,6 +24,7 @@ A hybrid **data-driven Artificial Neural Network (ANN)** and **Physics-Informed 
   - [1. Baseline Data-Driven ANN (`LPBFTemperatureANN`)](#1-baseline-data-driven-ann-lpbftemperatureann)
   - [2. Physics-Informed Neural Network (PINN) Fine-Tuning](#2-physics-informed-neural-network-pinn-fine-tuning)
 - [Results & Discussion](#results--discussion)
+- [Interactive Desktop GUI](#interactive-desktop-gui)
 - [Getting Started & Usage](#getting-started--usage)
 - [Tools & Tech Stack](#tools--tech-stack)
 - [Challenges, Limitations & Future Scope](#challenges-limitations--future-scope)
@@ -226,6 +228,27 @@ $$\mathcal{L}_{\text{total}} = \mathcal{L}_{\text{data}} + \lambda_{\text{physic
 
 ---
 
+## Interactive Desktop GUI
+
+To explore predictions interactively without re-running training, the project includes a standalone **PySide6 + PyQtGraph** desktop application ([`gui/LPBF_EPIC_GUI.py`](gui/LPBF_EPIC_GUI.py)) backed by a portable exported inference bundle ([`gui/gui_bundle/`](gui/gui_bundle/)).
+
+<p align="center">
+  <img src="assets/gui_dashboard_main.png" alt="LPBF Desktop GUI — Side-by-Side Thermal Field Viewer" width="100%">
+</p>
+
+<p align="center">
+  <img src="assets/gui_dashboard_profiles.png" alt="LPBF Desktop GUI — Interactive Spatial Probe and X/Y/Time Profiles" width="100%">
+</p>
+
+### Key Capabilities
+
+- **Self-Contained Inference Bundle:** Loads pre-trained `ANN` and `PINN` weights, exact `StandardScaler` parameters (`models.pt`), frame hotspot histories (`frames.csv`), and compressed experimental frames (`observations.csv.gz`) directly on CPU or GPU.
+- **Process & Frame Playback Controls:** Snap between the three experimental power–velocity regimes (`150 W / 400 mm/s`, `195 W / 800 mm/s`, `195 W / 1,200 mm/s`), switch across tracks (`Line01`–`Line10`), scrub millisecond timestamps, or animate melt-pool motion (`Play / Pause`, step forward/backward).
+- **Live Pixel-Exact Comparison:** Evaluates both neural models at the exact observed SWIR camera pixel lattice, displaying real-time frame KPIs (**Measured peak**, **ANN RMSE**, **PINN RMSE**) alongside synchronized `Measured`, `ANN`, and `PINN` thermal maps.
+- **Interactive Spatial Probe & Export:** Left-clicking any point on the thermal map places a synchronized `+` probe and plots live **X profile**, **Y profile**, and **Temperature history** curves, with one-click CSV data export and high-resolution (2400 px) PNG figure export.
+
+---
+
 ## Getting Started & Usage
 
 ### 1. Install Dependencies
@@ -234,11 +257,19 @@ $$\mathcal{L}_{\text{total}} = \mathcal{L}_{\text{data}} + \lambda_{\text{physic
 pip install -r requirements.txt
 ```
 
-### 2. Interactive Notebook (Google Colab / Jupyter)
+### 2. Launch the Desktop Prediction GUI
+
+Run directly from the terminal using the included `gui_bundle`:
+
+```bash
+python gui/LPBF_EPIC_GUI.py --device auto
+```
+
+### 3. Interactive Notebook (Google Colab / Jupyter)
 
 Open [`notebooks/LPBF_ANN_PINN_7Input_Hotspots.ipynb`](notebooks/LPBF_ANN_PINN_7Input_Hotspots.ipynb) in Jupyter or Google Colab (GPU runtime recommended). All 35 cells—including dataset verification, hot-zone velocity checks, ANN training, PINN `autograd` fine-tuning, and full 2D field visualization—include preserved execution outputs for inspection.
 
-### 3. Modular CLI Training Script
+### 4. Modular CLI Training Script
 
 Place `LPBF_MASTER_MODEL_DATA_MIRRORED_WITH_HOTSPOTS.xlsx` in `data/raw/` and run:
 
@@ -256,8 +287,9 @@ python -m src.train_eval --workbook data/raw/LPBF_MASTER_MODEL_DATA_MIRRORED_WIT
 | **Deep Learning & Autograd** | `PyTorch` (`torch.nn`, `torch.autograd`, `WeightedRandomSampler`) | 42,369-parameter MLP, balanced regime sampling, higher-order PDE derivatives |
 | **Data Processing** | `NumPy`, `Pandas`, `OpenPyXL`, `SciPy` | Multi-sheet workbook ingestion, hotspot velocity gradients, coordinate checks |
 | **Scaling & Evaluation** | `Scikit-Learn` (`StandardScaler`, `metrics`) | Leakage-free feature/target standardization, MAE / RMSE / $R^2$ evaluation |
-| **Visualization** | `Matplotlib` | Parity plots, log-loss histories, error histograms, and 2D surface thermal maps |
-| **Execution Environment** | `Google Colab (Tesla T4 GPU)` / `Jupyter` | GPU-accelerated training and interactive diagnostics |
+| **Visualization** | `Matplotlib`, `PyQtGraph` | Parity plots, log-loss histories, error histograms, and real-time 2D thermal maps |
+| **Desktop Interface** | `PySide6` (`Qt for Python`) | Interactive desktop viewer for frame playback, spatial probing, and CSV/PNG export |
+| **Execution Environment** | `Google Colab (Tesla T4 GPU)` / `VS Code` | GPU-accelerated training and local desktop inference |
 
 ---
 
@@ -279,6 +311,8 @@ Physics-Informed-Thermal-LPBF/
 │   ├── ann_vs_pinn_parity.png
 │   ├── error_distribution.png
 │   ├── experimental_setup.png
+│   ├── gui_dashboard_main.png
+│   ├── gui_dashboard_profiles.png
 │   ├── hot_zone_velocity_check.png
 │   ├── hotspot_detection.png
 │   ├── measured_vs_predicted_maps.png
@@ -291,6 +325,14 @@ Physics-Informed-Thermal-LPBF/
 │   └── temperature_profile_x.png
 ├── data/
 │   └── README.md                                      # NIST AM-Bench AMB2018-02 schema & setup notes
+├── gui/                                               # Standalone PySide6 + PyQtGraph desktop application
+│   ├── LPBF_EPIC_GUI.py                               # Interactive thermal-field & profile viewer
+│   ├── epic_model.py                                  # Portable 7-input inference & bundle loader
+│   └── gui_bundle/                                    # Saved ANN/PINN weights, scalers & frame data
+│       ├── frames.csv
+│       ├── metadata.json
+│       ├── models.pt
+│       └── observations.csv.gz
 ├── notebooks/
 │   └── LPBF_ANN_PINN_7Input_Hotspots.ipynb            # Full Colab notebook with executed outputs & plots
 ├── src/
